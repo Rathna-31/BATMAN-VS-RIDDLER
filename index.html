@@ -1123,20 +1123,45 @@ test_func()
                  }, 
                  hint: "Check: all(num % 2 == 1 for num in timers) AND all(timers[i] > timers[i+1] for i in range(len(timers)-1))" 
              },
-             { 
-                 id: 7, type: 'SQL', title: "Save All 7 Hostages - FINAL", 
-                 story: "FINAL CHALLENGE! Batman must orchestrate the ultimate rescue. The 7 hostages are scattered across facilities with varying security levels. He needs a master list of all CRITICAL and HIGH-PRIORITY hostages with their current locations and security status. Deploy all assets NOW!", 
-                 riddle: "Find all hostages with status='CRITICAL' OR danger_level >= 8. JOIN with their current locations from the Facility_Assignments table. Return name, danger_level, location, AND security_rating. This is the final target list.", 
-                 data: { tables: { Hostages: [{id:1, name:'James Gordon', status:'CRITICAL', danger_level:8}, {id:2, name:'Tim Drake', status:'CRITICAL', danger_level:7}, {id:3, name:'Commissioner Barbara', status:'ACTIVE', danger_level:9}, {id:4, name:'Lucius Fox', status:'ACTIVE', danger_level:6}, {id:5, name:'Alfred Pennyworth', status:'SECURE', danger_level:5}], Facility_Assignments: [{hostage_id:1, location:'Amusement Park', security_rating:'EXTREME'}, {hostage_id:2, location:'Old Cathedral', security_rating:'HIGH'}, {hostage_id:3, location:'Wayne Tower', security_rating:'MAXIMUM'}, {hostage_id:4, location:'LexCorp', security_rating:'MEDIUM'}] } }, 
-                 validate: r => { 
+             {
+                 id: 7, type: 'SQL', title: "Rescue Priority - FINAL",
+                 story: "FINAL CHALLENGE! The Riddler has rigged several locations and layered decoys. Batman must produce a prioritized rescue list so SWAT can deploy the right assets first.",
+                 riddle: "For every hostage, compute an urgency score and return a prioritized top-3 rescue list. Urgency = danger_level * (1 + COALESCE(b.bombs_nearby,0)) + (CASE WHEN fa.security_rating='MAXIMUM' THEN 4 WHEN fa.security_rating='EXTREME' THEN 3 WHEN fa.security_rating='HIGH' THEN 2 WHEN fa.security_rating='MEDIUM' THEN 1 ELSE 0 END). Return name, location, danger_level, bombs_nearby, security_rating, urgency. Order by urgency DESC LIMIT 3.",
+                 data: { tables: {
+                     Hostages: [
+                         {id:1, name:'James Gordon', status:'CRITICAL', danger_level:8},
+                         {id:2, name:'Tim Drake', status:'CRITICAL', danger_level:7},
+                         {id:3, name:'Commissioner Barbara', status:'ACTIVE', danger_level:9},
+                         {id:4, name:'Lucius Fox', status:'ACTIVE', danger_level:6},
+                         {id:5, name:'Alfred Pennyworth', status:'SECURE', danger_level:5}
+                     ],
+                     Facility_Assignments: [
+                         {hostage_id:1, location:'Amusement Park', security_rating:'EXTREME'},
+                         {hostage_id:2, location:'Old Cathedral', security_rating:'HIGH'},
+                         {hostage_id:3, location:'Wayne Tower', security_rating:'MAXIMUM'},
+                         {hostage_id:4, location:'LexCorp', security_rating:'MEDIUM'}
+                     ],
+                     Bomb_Locations: [
+                         {hostage_id:1, bombs_nearby:3},
+                         {hostage_id:2, bombs_nearby:5},
+                         {hostage_id:3, bombs_nearby:6},
+                         {hostage_id:4, bombs_nearby:1},
+                         {hostage_id:5, bombs_nearby:0}
+                     ]
+                 } },
+                 validate: r => {
                      if(!Array.isArray(r) || r.length < 3) return false;
-                     const rows = normalizeResultKeys(r);
-                     const gordon = rows.find(r => checkRowContains(r, 'James Gordon'));
-                     const drake = rows.find(r => checkRowContains(r, 'Tim Drake'));
-                     const barbara = rows.find(r => checkRowContains(r, 'Commissioner Barbara'));
-                     return gordon && drake && barbara;
-                 }, 
-                 hint: "JOIN Hostages ON Hostages.id = Facility_Assignments.hostage_id WHERE status='CRITICAL' OR danger_level >= 8" 
+                     const rows = normalizeResultKeys(r).slice(0,3);
+                     const hasBarbara = rows.find(x => checkRowContains(x, 'Commissioner Barbara'));
+                     const hasGordon = rows.find(x => checkRowContains(x, 'James Gordon'));
+                     const hasDrake = rows.find(x => checkRowContains(x, 'Tim Drake'));
+                     if(!hasBarbara || !hasGordon || !hasDrake) return false;
+                     // Ensure urgency is descending for top 3
+                    const urg = rows.map(x => Number(x.urgency || x.Urgency || 0));
+                     if(urg.some(u => isNaN(u))) return false;
+                     return urg[0] >= urg[1] && urg[1] >= urg[2];
+                 },
+                 hint: "JOIN Hostages, Facility_Assignments and Bomb_Locations. Use COALESCE for bombs, compute urgency as described, ORDER BY urgency DESC LIMIT 3."
              }
         ];
 
