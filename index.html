@@ -471,16 +471,56 @@
             transition: all 0.3s ease;
         }
         
-        .bat-rating i.earned {
-            color: var(--gold);
-            text-shadow: 0 0 20px var(--gold), 0 0 40px #ff8c00;
-            animation: starPop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        .bat-rating i {
+            position: relative;
+            display: inline-block;
+            color: #777;
+            transition: transform 260ms cubic-bezier(.2,.8,.2,1), filter 300ms;
+            -webkit-font-smoothing: antialiased;
         }
-        
+
+        /* KEEP STAR VISIBLE and FILL with GOLD using background-clip:text */
+        .bat-rating i.earned {
+            color: transparent; /* show gradient via background-clip */
+            background-image: linear-gradient(90deg, #ffd766 0%, #ffb400 40%, #ff8c00 70%, #ffd766 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            background-size: 0% 100%;
+            background-repeat: no-repeat;
+            filter: drop-shadow(0 0 10px rgba(255,200,0,0.6));
+            animation: starFill 900ms cubic-bezier(.2,.8,.2,1) forwards, starPop 560ms cubic-bezier(.25,.8,.25,1) 0ms;
+            will-change: transform, background-size, filter;
+        }
+
+        /* Small sparkle - doesn't hide the star */
+        .bat-rating i.earned::after {
+            content: '';
+            position: absolute;
+            right: 12%; top: 18%;
+            width: 8px; height: 8px; border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #fff, #ffd700 40%, transparent 70%);
+            opacity: 0; transform: scale(0.2);
+            box-shadow: 0 0 8px #ffd700;
+            pointer-events: none;
+            animation: starSpark 900ms ease-out 140ms forwards;
+        }
+
+        @keyframes starFill {
+            0% { background-size: 0% 100%; }
+            60% { background-size: 110% 100%; }
+            100% { background-size: 100% 100%; }
+        }
+
         @keyframes starPop {
-            0% { transform: scale(0.5) rotate(0deg); opacity: 0; }
-            50% { transform: scale(1.3) rotate(180deg); }
-            100% { transform: scale(1) rotate(360deg); opacity: 1; }
+            0% { transform: scale(0.6) rotate(-8deg); opacity: 0.7; }
+            60% { transform: scale(1.25) rotate(6deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        @keyframes starSpark {
+            0% { opacity: 0; transform: scale(0.2); }
+            30% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1.6); }
         }
 
         .glitch-text {
@@ -628,11 +668,11 @@
             
             <div class="timer-box">
                 <i class="fas fa-bomb" style="color: var(--danger-red); font-size: 1.5rem;"></i>
-                <span id="timer-display">20:00</span>
+                <span id="timer-display">40:00</span>
             </div>
 
             <div style="text-align:right;">
-                <div style="color: var(--gold); font-weight:900; font-size:1.8rem; text-shadow: 0 0 10px var(--gold);" id="score-display">7000</div>
+                <div style="color: var(--gold); font-weight:900; font-size:1.8rem; text-shadow: 0 0 10px var(--gold);" id="score-display">0</div>
                 <div style="color: var(--neon-green); font-size:0.7rem; letter-spacing:2px;">SCORE</div>
             </div>
         </header>
@@ -728,14 +768,15 @@
                 <div class="breakdown-row total" style="margin-top:15px; border-top:1px solid #333; padding-top:10px; font-size:1.2rem; color:var(--neon-blue);"><span>TOTAL</span> <span id="modal-total">+0</span></div>
             </div>
 
-            <button class="bat-btn-start" onclick="nextLevel()" style="font-size: 1rem; padding: 15px 50px; opacity:1; margin-top:40px; border-color: var(--neon-blue); color: var(--neon-blue);">PROCEED</button>
+            <button class="bat-btn-start" onclick="nextLevel()" style="font-size: 1.1rem; padding: 18px 60px; margin-top:40px; border: 3px solid var(--neon-blue); color: var(--neon-blue); font-weight: bold; letter-spacing: 2px; text-shadow: 0 0 10px var(--neon-blue); box-shadow: 0 0 20px var(--neon-blue), inset 0 0 20px rgba(100, 200, 255, 0.2); transition: all 0.3s ease; cursor: pointer; position: relative; overflow: hidden;">PROCEED <i class="fas fa-arrow-right" style="margin-left: 10px;"></i></button>
         </div>
     </div>
 
     <div id="game-over-modal" class="modal-overlay" style="background: rgba(50,0,0,0.9);">
         <div style="text-align:center;">
-            <h1 class="glitch-text" style="color: var(--danger-red); text-shadow: 0 0 20px var(--danger-red);">SIGNAL LOST</h1>
-            <p style="font-size: 1.5rem; color:#fff; margin-bottom:30px; letter-spacing: 2px;">GOTHAM HAS FALLEN.</p>
+            <h1 id="game-over-title" class="glitch-text" style="color: var(--danger-red); text-shadow: 0 0 20px var(--danger-red);">SIGNAL LOST</h1>
+            <p id="game-over-message" style="font-size: 1.5rem; color:#fff; margin-bottom:10px; letter-spacing: 2px;">GOTHAM HAS FALLEN.</p>
+            <p id="game-over-score" style="font-size: 1.3rem; color: var(--gold); margin-bottom:30px; font-weight: bold; text-shadow: 0 0 10px var(--gold);">FINAL SCORE: 0</p>
             <button class="bat-btn-start" style="border-color: var(--danger-red); color: var(--danger-red); box-shadow: 0 0 20px var(--danger-red);" onclick="location.reload()">SYSTEM REBOOT</button>
         </div>
     </div>
@@ -938,8 +979,11 @@
             }
         }
 
-        let gameState = { level: 0, score: 7000, timeLeft: 1800, active: false, isFrozen: false, levelErrors: 0, levelCheats: 0, submissionStrikes: 0, levelStartTime: 0, combo: 1 };
+        let gameState = { level: 0, score: 0, timeLeft: 2400, active: false, isFrozen: false, levelErrors: 0, levelCheats: 0, submissionStrikes: 0, levelStartTime: 0, combo: 1, savedHostages: 0 };
         let pyodide = null;
+        
+        // PASTE RESTRICTION: Set to true to ENABLE paste restriction, false to DISABLE for testing
+        const RESTRICT_PASTE = true;
         
         // Helper to normalize SQL results for flexible checking (Case Insensitive Keys)
         function normalizeResultKeys(rows) {
@@ -1111,9 +1155,9 @@ test_func()
             ed.addEventListener('keydown', e => {
                 if(gameState.isFrozen) { e.preventDefault(); return; }
                 if(e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '    '); }
-                if((e.ctrlKey||e.metaKey) && e.key === 'v') { e.preventDefault(); handleCheat(); }
+                if(RESTRICT_PASTE && (e.ctrlKey||e.metaKey) && e.key === 'v') { e.preventDefault(); handleCheat(); }
             });
-            ed.addEventListener('paste', e => { e.preventDefault(); handleCheat(); });
+            ed.addEventListener('paste', e => { if(RESTRICT_PASTE) { e.preventDefault(); handleCheat(); } });
             ed.addEventListener('input', updateSyntax);
             
             gameState.active = true;
@@ -1321,7 +1365,7 @@ sys.stdout = StringIO()
 
                 if(passed) {
                     playSound('success');
-                    gameState.score += 1000;
+                    gameState.score += 0;
                     document.getElementById('score-display').innerText = gameState.score;
                     riddlerSpeak("CLEVER... FOR A HUMAN.");
                     
@@ -1329,6 +1373,7 @@ sys.stdout = StringIO()
                     if(cells[gameState.level]) {
                         cells[gameState.level].classList.remove('active');
                         cells[gameState.level].classList.add('saved');
+                        gameState.savedHostages++;
                     }
 
                     const ov = document.getElementById('cinematic-overlay');
@@ -1415,20 +1460,60 @@ sys.stdout = StringIO()
             gameState.level++;
             loadLevel();
         }
-
+        
         function askAlfred() {
             if(gameState.isFrozen) return;
             if(gameState.score >= 500) {
-                gameState.score -= 500;
+                gameState.score -= 200;
                 document.getElementById('score-display').innerText = gameState.score;
                 playSound('type');
-                log(`ALFRED: "${LEVELS[gameState.level].hint}" (-500 PTS)`);
-            } else { playSound('error'); log("INSUFFICIENT FUNDS FOR HINT", true); }
+                riddlerSpeak(`${LEVELS[gameState.level].hint} (-200 PTS)`);
+            } else { 
+                playSound('error'); 
+                riddlerSpeak("YOU NEED AT LEAST 500 POINTS FOR MY ASSISTANCE.");
+            }
         }
 
         function clearConsole() { document.getElementById('console-output').innerText = "> TERMINAL CLEARED"; }
         function log(msg, err=false) { const c=document.getElementById('console-output'); c.innerText+=`\n> ${msg}`; c.style.color=err?'var(--danger-red)':'var(--neon-green)'; c.scrollTop=c.scrollHeight; }
-        function endGame(win) { gameState.active=false; document.getElementById('game-over-modal').style.display='flex'; }
+        function endGame(win) { 
+            gameState.active = false;
+            
+            // Update game-over modal based on saved hostages
+            const title = document.getElementById('game-over-title');
+            const message = document.getElementById('game-over-message');
+            const scoreDisplay = document.getElementById('game-over-score');
+            
+            scoreDisplay.innerText = 'FINAL SCORE: ' + gameState.score;
+            
+            if(gameState.savedHostages >= 7) {
+                title.innerText = 'GOTHAM SECURED';
+                title.style.color = 'var(--gold)';
+                title.style.textShadow = '0 0 20px var(--gold)';
+                message.innerText = 'RIDDLER NEUTRALIZED. ALL HOSTAGES SAVED.';
+                message.style.color = 'var(--gold)';
+            } else if(gameState.savedHostages >= 4) {
+                title.innerText = 'PARTIAL VICTORY';
+                title.style.color = '#ffa500';
+                title.style.textShadow = '0 0 20px #ffa500';
+                message.innerText = gameState.savedHostages + ' HOSTAGES SAVED. GOTHAM STILL BURNS.';
+                message.style.color = '#ffa500';
+            } else if(gameState.savedHostages > 0) {
+                title.innerText = 'DEFEAT AVERTED';
+                title.style.color = '#ff6b6b';
+                title.style.textShadow = '0 0 20px #ff6b6b';
+                message.innerText = 'ONLY ' + gameState.savedHostages + ' HOSTAGE(S) SAVED.';
+                message.style.color = '#ff6b6b';
+            } else {
+                title.innerText = 'SIGNAL LOST';
+                title.style.color = 'var(--danger-red)';
+                title.style.textShadow = '0 0 20px var(--danger-red)';
+                message.innerText = 'GOTHAM HAS FALLEN.';
+                message.style.color = '#fff';
+            }
+            
+            document.getElementById('game-over-modal').style.display = 'flex';
+        }
 
         window.onload = initIntro3D;
 
